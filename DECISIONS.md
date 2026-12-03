@@ -7,8 +7,8 @@
 
 **LLM reliability.** JSON mode + Zod parse; on bad JSON, schema failure, timeout (20s) or HTTP error it retries with backoff. After 4 failures it uses a regex fallback and forces NEEDS_REVIEW, so no lead is dropped. Code also nulls emails that do not literally appear in the raw text and recomputes missing_fields.
 
-**Security.** API keys are server-side env vars only. Inputs are size-limited and type-checked; CSV headers validated; UI escapes all untrusted text. Website checks and the outbound webhook use an SSRF guard: http/https only, DNS-resolve first, block private/loopback/link-local IPs, re-check every redirect hop, 5s timeout.
+**Security.** API keys are server-side env vars only. Inputs are size-limited and type-checked; CSV headers validated; UI escapes all untrusted text. Website checks and the outbound webhook use an SSRF guard: http/https only, DNS-resolve first, block private/loopback/link-local IPs, re-check every redirect hop, 5s timeout. The open /api/ingest endpoint is limited to 60 requests per minute per IP (in-memory sliding window), so anyone can't burn through the free LLM quota.
 
 **Real bug fixed.** (1) Groq returned 404 model_not_found because my default model had been retired, so every lead silently fell to NEEDS_REVIEW. No lead was dropped, which proved the fallback works, but I could not see the cause. I changed the trace to include the provider's error body and made the model configurable through LLM_MODEL. (2) freightpulse.com returned 403 (a Cloudflare bot check) and was marked "not live". A 403 means the server exists, so I now treat 401/403/429 as reachable and still store the real status code.
 
-**Next with 2 more weeks.** Pin the resolved IP to defeat DNS rebinding, per-IP rate limiting on the open endpoints, a persistent job queue for batches, fuzzy dedupe, webhook auto-retry with backoff, tests.
+**Next** Pin the resolved IP to defeat DNS rebinding, move rate limiting to a shared store such as Redis, since the in-memory limiter is per instance and resets on restart, a persistent job queue for batches, fuzzy dedupe, webhook auto-retry with backoff, tests.

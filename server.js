@@ -8,6 +8,16 @@ import net from 'net';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+app.set('trust proxy', 1); // Render sits behind a proxy, so use the real client IP
+const hits = new Map();
+const rateLimit = (max, windowMs) => (req, res, next) => {
+  const now = Date.now();
+  const recent = (hits.get(req.ip) || []).filter(t => now - t < windowMs);
+  if (recent.length >= max) return res.status(429).json({ error: 'Too many requests, slow down' });
+  recent.push(now); hits.set(req.ip, recent); next();
+};
+setInterval(() => hits.clear(), 3600e3).unref(); // stop the map growing forever
+app.use('/api/ingest', rateLimit(60, 60_000));
 app.use(express.static('public'));
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
@@ -265,4 +275,5 @@ app.use((err, _req, res, _next) => { // JSON errors only, never leak stack trace
   if (err.status === 400 || err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
   console.error(err); res.status(500).json({ error: 'Internal error' });
 });
+
 app.listen(process.env.PORT || 3000, () => console.log('up'));
