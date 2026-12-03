@@ -9,6 +9,6 @@
 
 **Security.** API keys are server-side env vars only. Inputs are size-limited and type-checked; CSV headers validated; UI escapes all untrusted text. Website checks and the outbound webhook use an SSRF guard: http/https only, DNS-resolve first, block private/loopback/link-local IPs, re-check every redirect hop, 5s timeout.
 
-**Real bug fixed.** Uploading 40 rows at once triggered Groq 429s and rows fell to the fallback path. Fixed by lowering concurrency to 3 and adding Retry-After backoff.
+**Real bug fixed.** (1) Groq returned 404 model_not_found because my default model had been retired, so every lead silently fell to NEEDS_REVIEW. No lead was dropped, which proved the fallback works, but I could not see the cause. I changed the trace to include the provider's error body and made the model configurable through LLM_MODEL. (2) freightpulse.com returned 403 (a Cloudflare bot check) and was marked "not live". A 403 means the server exists, so I now treat 401/403/429 as reachable and still store the real status code.
 
 **Next with 2 more weeks.** Pin the resolved IP to defeat DNS rebinding, per-IP rate limiting on the open endpoints, a persistent job queue for batches, fuzzy dedupe, webhook auto-retry with backoff, tests.
